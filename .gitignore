@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# uv
+.uv/
+
+# Project data (large / reproducible — not committed).
+# NOTE: git does not support trailing comments on pattern lines.
+# corpus/ = vendored target repos cloned at a pinned commit
+# data/ = generated chunks, indexes, embeddings
+# qdrant_storage/ = local Qdrant volume
+corpus/
+data/
+qdrant_storage/
+
+# Env
+.env
