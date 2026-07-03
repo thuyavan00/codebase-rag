@@ -6,6 +6,8 @@ The headline result:
 
 > **AST-aware chunking plus hybrid retrieval lifts recall@5 from 84.3% to 92.2%, and more than doubles whole-unit retrieval (contain@5 33.3% → 82.4%) versus a naive fixed-size + dense baseline.** Every number here is reproducible with one command against a 51-question, commit-pinned eval set.
 
+📖 For the full engineering rationale — data flow, chunking algorithm, retrieval math, and the complete per-question-type eval breakdown — see **[docs/DESIGN.md](docs/DESIGN.md)**.
+
 ## Why RAG (and not long-context or fine-tuning)?
 
 A codebase is far larger than any context window and changes constantly. **Fine-tuning** bakes in knowledge that goes stale on the next commit and can't cite its sources. **Long-context** (paste the whole repo) is expensive per query, dilutes attention across irrelevant files, and still hits a ceiling on real projects. **RAG** fetches only the relevant code per question, cites exact source locations, and updates by re-indexing — the right fit for a living codebase where *provenance* matters.
