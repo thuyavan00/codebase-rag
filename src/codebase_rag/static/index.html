@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Codebase RAG — ask Flask</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --fg:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --code:#0b0f14; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:24px 20px; border-bottom:1px solid var(--border); }
+  h1 { margin:0; font-size:20px; }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  main { max-width:860px; margin:0 auto; padding:20px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  input[type=text] { flex:1; min-width:240px; background:var(--panel); border:1px solid var(--border); color:var(--fg); padding:10px 12px; border-radius:8px; font-size:15px; }
+  select, button { background:var(--panel); border:1px solid var(--border); color:var(--fg); padding:10px 12px; border-radius:8px; font-size:14px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#08111f; border-color:var(--accent); font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  .hint { color:var(--muted); font-size:12px; margin:10px 0 0; }
+  .hint a { color:var(--accent); cursor:pointer; }
+  .answer { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; margin-top:20px; white-space:pre-wrap; }
+  .answer .tag { color:var(--muted); font-size:12px; }
+  .sources { margin-top:20px; }
+  .src { border:1px solid var(--border); border-radius:10px; margin-bottom:10px; overflow:hidden; }
+  .src summary { padding:10px 14px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; background:var(--panel); }
+  .src .cite { color:var(--accent); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; }
+  .src .score { color:var(--muted); font-size:12px; }
+  .src pre { margin:0; padding:14px; background:var(--code); overflow:auto; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .spinner { color:var(--muted); margin-top:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Codebase RAG <span style="color:var(--muted);font-weight:400">— ask questions about Flask</span></h1>
+  <div class="sub">AST-aware chunking · hybrid dense+BM25 retrieval · answers grounded in cited source. Pinned to pallets/flask 3.1.0.</div>
+</header>
+<main>
+  <div class="row">
+    <input id="q" type="text" placeholder="e.g. How does url_for build a URL?" autofocus />
+    <select id="config" title="retrieval config"></select>
+    <button id="askBtn" class="primary">Ask</button>
+    <button id="searchBtn" title="retrieve sources without generating an answer">Search only</button>
+  </div>
+  <p class="hint">Try:
+    <a data-q="How does Flask dispatch a request to the right view?">dispatch</a> ·
+    <a data-q="What calls full_dispatch_request?">what calls X</a> ·
+    <a data-q="What happens when a view returns a string?">behavioral</a> ·
+    <a data-q="Where is the Config class defined?">definition</a>
+  </p>
+  <div id="out"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const out = $("#out");
+
+async function loadConfigs() {
+  try {
+    const r = await fetch("/api/configs"); const d = await r.json();
+    $("#config").innerHTML = d.configs.map(c =>
+      `<option value="${c}"${c==="hybrid"?" selected":""}>${d.labels[c]}</option>`).join("");
+  } catch (e) { /* API may not be up yet */ }
+}
+loadConfigs();
+
+document.querySelectorAll(".hint a").forEach(a =>
+  a.onclick = () => { $("#q").value = a.dataset.q; $("#q").focus(); });
+
+function esc(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
+
+function renderSources(sources){
+  return `<div class="sources"><div class="sub">Sources (${sources.length})</div>` +
+    sources.map((s,i)=>`<details class="src"${i===0?" open":""}>
+      <summary><span class="cite">${esc(s.citation)}</span><span class="score">score ${s.score}</span></summary>
+      <pre>${esc(s.text)}</pre></details>`).join("") + `</div>`;
+}
+
+async function go(endpoint){
+  const q = $("#q").value.trim(); if(!q) return;
+  const config = $("#config").value;
+  $("#askBtn").disabled = $("#searchBtn").disabled = true;
+  out.innerHTML = `<div class="spinner">${endpoint==="ask"?"Retrieving + generating…":"Retrieving…"}</div>`;
+  try {
+    const body = endpoint==="ask" ? {question:q,config} : {query:q,config};
+    const r = await fetch(`/api/${endpoint}`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const d = await r.json();
+    let html = "";
+    if(d.answer!==undefined)
+      html += `<div class="answer"><div class="tag">answer · ${esc(d.model)} · ${esc(config)}</div>\n${esc(d.answer)}</div>`;
+    html += renderSources(d.sources||[]);
+    out.innerHTML = html;
+  } catch(e){ out.innerHTML = `<div class="answer">Error: ${esc(String(e))}</div>`; }
+  $("#askBtn").disabled = $("#searchBtn").disabled = false;
+}
+$("#askBtn").onclick = () => go("ask");
+$("#searchBtn").onclick = () => go("search");
+$("#q").addEventListener("keydown", e => { if(e.key==="Enter") go("ask"); });
+</script>
+</body>
+</html>
