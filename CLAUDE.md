@@ -1,0 +1,112 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+This repo is **pre-implementation**. As of this writing it contains only the working spec (`docs/codebase-rag-brief.md`) and an empty README — no source, build system, tests, or committed dependency stack yet. When adding code, you are establishing conventions, not following existing ones. Update this file as the architecture solidifies (especially the Commands section, which is empty because nothing is built).
+
+`docs/codebase-rag-brief.md` is the authoritative spec. Read it before making architectural decisions; the summary below is a map, not a replacement.
+
+## What this is
+
+A Retrieval-Augmented Generation system that answers natural-language questions over a real codebase (definition, conceptual, cross-reference, and behavioral questions). It is a portfolio project, and its stated thesis is the differentiator: **solve code-specific retrieval problems and measure retrieval quality with a real eval harness.** Wiring an LLM to a vector store is the easy part — the value is in chunking, hybrid retrieval, and numbers proving it works.
+
+## Pipeline
+
+```
+ingest → AST-aware chunk → index (dense + sparse) → hybrid retrieve → rerank → generate (with citations)
+```
+
+## The three things that must be done well
+
+These are the project's reason for existing — treat them as load-bearing, not optional polish:
+
+1. **AST-aware chunking** — chunk along the syntax tree (tree-sitter), respecting function/class boundaries, instead of fixed-size slicing that cuts functions in half. Every chunk carries metadata: file path, symbol name, line range, language, and (stretch) enclosing class/module. This metadata is what makes citations and the eval set possible, so get it right first.
+
+2. **Hybrid retrieval** — dense (code-tuned embeddings) for conceptual queries, BM25/sparse for exact identifier matches where dense embeddings are weak. Fuse with reciprocal rank fusion, then apply a cross-encoder reranker on the merged candidates. Each retriever covers a gap the other leaves; that justification is the point, not "hybrid because a blog said so."
+
+3. **Evaluation harness** — the crown jewel. ~40–60 questions over the target repo, each pinned to known correct source location(s). Measure retrieval recall@k and answer quality (LLM-as-judge or manual). The deliverable is a config-vs-recall comparison table (fixed vs AST chunking; dense-only vs hybrid vs hybrid+rerank). Build this early so every later change can be measured against it.
+
+## Eval set is credibility-critical
+
+For each question store: question text, question type, and the file(s) + line range(s) containing the answer. **Version-pin the eval set to a specific commit of the target repo** so line numbers stay valid. Do not treat this as a chore to rush — the brief flags it as "the project's credibility."
+
+## Suggested build order (from the brief)
+
+1. Ingestion + AST chunking on one repo; manually inspect chunks for intact functions and correct metadata before moving on.
+2. Thin end-to-end slice: dense retrieval + generation, so something works start to finish early.
+3. Build the eval set.
+4. Add BM25 + hybrid fusion + reranker; measure the delta at each step.
+5. API + minimal UI + deploy with a live link.
+6. README (metrics table, architecture diagram, design tradeoffs).
+
+## Stack (suggested, not yet chosen)
+
+The brief suggests but does not commit to: tree-sitter (parsing), a code-tuned embedding model (verify what's current — this space moves fast), Qdrant or pgvector (vector store), `rank_bm25` or DB full-text search (sparse), a cross-encoder reranker, FastAPI + minimal frontend (serving). Confirm the actual stack from `pyproject.toml`/`requirements.txt`/`package.json` once they exist rather than assuming these.
+
+## Layout
+
+- `src/codebase_rag/chunking/` — AST chunker (`ast_chunker.py`) and the `Chunk` model (`models.py`). `Chunk` is the retrieval unit; its metadata drives both citations and eval scoring.
+- `src/codebase_rag/ingest.py` — walks a repo, chunks files, reads/writes chunks as JSONL (`data/chunks.jsonl`).
+- `src/codebase_rag/embed.py` — `Embedder` wraps sentence-transformers (lazy torch import). `chunk_embedding_text()` prepends path+symbol before embedding — gives the dense model a little of the identifier signal BM25 gets for free.
+- `src/codebase_rag/index.py` — embeds chunks and upserts them to Qdrant (vector + full chunk metadata as payload).
+- `src/codebase_rag/retrieve.py` — `Retrieved` result model + `DenseRetriever`. A `Retriever` Protocol is defined so BM25/hybrid/rerank (step 4) drop in without touching callers.
+- `src/codebase_rag/generate.py` — Ollama-backed answer generation; formats retrieved chunks into a cited context block, instructs answer-only-from-context.
+- `src/codebase_rag/cli.py` — Typer app exposed as `crag`; one subcommand per stage (`ingest`, `inspect`, `index`, `search`, `ask`).
+- `src/codebase_rag/config.py` — paths, pinned Flask commit, and model/service settings (all env-overridable via `CRAG_*`). **The eval set is pinned to `FLASK_COMMIT`; changing it invalidates every question's line ranges.**
+- `corpus/`, `data/` — git-ignored (vendored repo, generated chunks).
+
+## Services & models
+
+- **Qdrant** runs in Docker (`qdrant-crag` container) on `:6333`, backed by the Docker-named volume `qdrant_crag_storage` (a host bind-mount hit a container-user permission error — use the named volume). Start: `docker start qdrant-crag` (or the `docker run` in Commands).
+- **Ollama** serves generation locally on `:11434`. Models pulled: `qwen2.5-coder:3b` (default) and `:7b`.
+- **This box has a 4GB GPU (GTX 1650).** The 7B code model spills to CPU and prefill over a RAG-sized context crawls (>180s); the **3B default fits in VRAM**. Keep generation on 3B for the eval loop; `CRAG_OLLAMA_MODEL=qwen2.5-coder:7b crag ask …` for one-off higher-quality answers.
+- **Embeddings:** `Alibaba-NLP/gte-modernbert-base` (768-dim, 8192 ctx). Chosen over the code-tuned jina model because jina's custom remote code breaks on transformers 5.x. If revisiting, the constraint is *natively-supported architecture*, not just code-tuned.
+
+## Commands
+
+Tooling is `uv` with the venv pinned to Python 3.12 (the ML stack has no 3.14 wheels yet). Prefix Python invocations with `.venv/bin/` or `uv run`.
+
+- Install / sync deps: `uv sync --extra retrieval --extra generate` (dev group incl. pytest is synced by default; `uv sync` alone prunes anything not declared)
+- Vendor the corpus (once): `git clone --depth 1 --branch 3.1.0 https://github.com/pallets/flask.git corpus/flask`
+- Start Qdrant (once): `docker run -d --name qdrant-crag -p 6333:6333 -v qdrant_crag_storage:/qdrant/storage qdrant/qdrant` (thereafter `docker start qdrant-crag`)
+- Ingest + chunk: `.venv/bin/crag ingest`
+- Inspect chunks: `.venv/bin/crag inspect` (add `--symbol Flask.dispatch_request`, or `--show 3`)
+- Build the vector index: `.venv/bin/crag index` (embeds all chunks → Qdrant; ~1–2 min on CPU)
+- Dense search only: `.venv/bin/crag search "how does url_for work" -k 5`
+- End-to-end Q&A: `.venv/bin/crag ask "how does url_for build a URL?" -k 4`
+- Rebuild the eval set (after re-ingest): `.venv/bin/crag eval-build`
+- Run retrieval eval: `.venv/bin/crag eval --config "AST chunking, dense only"`
+- Run tests: `.venv/bin/python -m pytest -q`
+- Single test: `.venv/bin/python -m pytest tests/test_ast_chunker.py::test_line_ranges_match_source_exactly -q`
+
+## Eval harness (the crown jewel)
+
+- **Questions are authored by symbol, not line number** — `src/codebase_rag/eval/flask_questions.py` holds `(id, type, question, [(file, symbol)], note)`; `eval/build.py` resolves each symbol to its real line span from the chunks and writes `evalset/flask_3.1.0.json`. An unresolved symbol aborts the build, so the set can never point at a location that doesn't exist. `build.py` also refuses to build if `corpus/flask` isn't at `FLASK_COMMIT`.
+- `evalset/` is **version-controlled** (unlike `data/`). Regenerate — never hand-edit — the JSON; edit `flask_questions.py` and run `crag eval-build`.
+- **Metrics** (`eval/harness.py`): `hit@k` (≥1 gold span in top-k — the headline) and `span_recall@k` (fraction of a question's gold spans found, for multi-location cross-reference questions). A chunk hits a gold span by **line-range overlap in the same file**, not exact match. Per-type breakdown too.
+- 51 questions: definition(14), conceptual(16), cross_reference(9), behavioral(12).
+- **Two metrics, two stories.** `hit@k` (overlap) is the brief's recall; `contain@k` (a single chunk fully holds the answer) captures chunk quality. Overlap is lenient to big fixed-size windows, so it barely distinguishes AST from fixed — containment is where AST's advantage shows.
+
+## Retrieval configs & headline results
+
+Build configs via `codebase_rag.retrievers.build_retriever(name)` — `dense | bm25 | hybrid | rerank`. Sparse is in-process `rank_bm25` with code-aware tokenization (`sparse.py`); fusion is RRF (`fuse.py`, k=60); reranker is a cross-encoder (`rerank.py`). Fixed-size baseline lives in a separate Qdrant collection (`flask_chunks_fixed`); regenerate with `crag ingest --strategy fixed --out data/chunks_fixed.jsonl` + `crag index --chunks … --collection flask_chunks_fixed`. Reproduce the whole table with `crag eval-table`.
+
+| Config | recall@5 | contain@5 |
+|---|---|---|
+| Fixed-size, dense | 84.3% | 33.3% |
+| AST, dense | 84.3% | 74.5% |
+| AST, hybrid | **92.2%** | **82.4%** |
+| AST, hybrid + rerank | 88.2% | 78.4% |
+
+- **AST chunking** ≈ doubles containment (whole-unit retrieval): 74.5% vs 33.3% at contain@5, dense.
+- **Hybrid** lifts recall@5 84.3%→92.2%, driven by BM25 taking cross_reference@5 from 44%→~89% (BM25-only hits 100% there).
+- **The reranker (bge-reranker-base) does NOT help** — it trades recall for precision (recall@5 92.2%→88.2%; sharpens definition@3 to 100% but hurts conceptual). Kept as a config and reported honestly; a code-tuned cross-encoder would be the fix. Don't present rerank as the winner — hybrid is.
+
+## Chunking design notes
+
+- Cut only on real AST boundaries (whole function / method / class), never fixed-size. A method chunk's first line starts at the `def` token, so it omits that line's leading indentation — expected, and line ranges stay accurate.
+- A class becomes a header chunk (signature + docstring + class-level attributes, up to the first method) plus one `method` chunk per method (`symbol = Class.method`). Method bodies are not duplicated in the header.
+- `MAX_CHUNK_CHARS` (in `ast_chunker.py`) is sized to the dense embedding model's context window so chunks are never truncated at embed time. Only genuinely huge constructs split, into contiguous numbered parts (`part` / `part_of`). If you change the embedding model, re-check this cap against its token limit.
+- Invariant worth preserving: a chunk's `text` always equals its source `[start_line, end_line]` range (modulo first-line indent on part 0). `test_line_ranges_match_source_exactly` guards it.
