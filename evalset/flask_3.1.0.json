@@ -1,0 +1,804 @@
+{
+  "repo": "pallets/flask",
+  "commit": "ab8149664182b662453a563161aa89013c806dc9",
+  "questions": [
+    {
+      "id": "def-url-for",
+      "question": "Where is the `url_for` helper function defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 188,
+          "end_line": 239,
+          "symbol": "url_for"
+        }
+      ]
+    },
+    {
+      "id": "def-flask-class",
+      "question": "Where is the `Flask` application class defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 81,
+          "end_line": 224,
+          "symbol": "Flask"
+        }
+      ]
+    },
+    {
+      "id": "def-jsonify",
+      "question": "Where is `jsonify` defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/json/__init__.py",
+          "start_line": 138,
+          "end_line": 170,
+          "symbol": "jsonify"
+        }
+      ]
+    },
+    {
+      "id": "def-send-file",
+      "question": "Where is the `send_file` function defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 400,
+          "end_line": 523,
+          "symbol": "send_file"
+        }
+      ]
+    },
+    {
+      "id": "def-render-template",
+      "question": "Where is `render_template` defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 138,
+          "end_line": 150,
+          "symbol": "render_template"
+        }
+      ]
+    },
+    {
+      "id": "def-config-class",
+      "question": "Where is the `Config` class defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/config.py",
+          "start_line": 50,
+          "end_line": 92,
+          "symbol": "Config"
+        }
+      ]
+    },
+    {
+      "id": "def-request-context",
+      "question": "Where is the `RequestContext` class defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 287,
+          "end_line": 307,
+          "symbol": "RequestContext"
+        }
+      ]
+    },
+    {
+      "id": "def-appcontext",
+      "question": "Where is the `AppContext` class defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 238,
+          "end_line": 243,
+          "symbol": "AppContext"
+        }
+      ]
+    },
+    {
+      "id": "def-flashed-messages",
+      "question": "Where is `get_flashed_messages` defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 345,
+          "end_line": 384,
+          "symbol": "get_flashed_messages"
+        }
+      ]
+    },
+    {
+      "id": "def-stream-with-context",
+      "question": "Where is `stream_with_context` defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 50,
+          "end_line": 136,
+          "symbol": "stream_with_context"
+        }
+      ]
+    },
+    {
+      "id": "def-secure-cookie-session-interface",
+      "question": "Where is the `SecureCookieSessionInterface` class defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 298,
+          "end_line": 315,
+          "symbol": "SecureCookieSessionInterface"
+        }
+      ]
+    },
+    {
+      "id": "def-redirect",
+      "question": "Where is the `redirect` helper defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 242,
+          "end_line": 263,
+          "symbol": "redirect"
+        }
+      ]
+    },
+    {
+      "id": "def-abort",
+      "question": "Where is the `abort` function defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 266,
+          "end_line": 286,
+          "symbol": "abort"
+        }
+      ]
+    },
+    {
+      "id": "def-methodview",
+      "question": "Where is the `MethodView` class defined?",
+      "type": "definition",
+      "gold": [
+        {
+          "file": "src/flask/views.py",
+          "start_line": 138,
+          "end_line": 163,
+          "symbol": "MethodView"
+        }
+      ]
+    },
+    {
+      "id": "con-dispatch",
+      "question": "How does Flask dispatch an incoming request to the correct view function?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 879,
+          "end_line": 902,
+          "symbol": "Flask.dispatch_request"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 904,
+          "end_line": 920,
+          "symbol": "Flask.full_dispatch_request"
+        }
+      ]
+    },
+    {
+      "id": "con-url-for",
+      "question": "How does `url_for` build a URL for an endpoint?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1003,
+          "end_line": 1127,
+          "symbol": "Flask.url_for"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 425,
+          "end_line": 476,
+          "symbol": "Flask.create_url_adapter"
+        }
+      ]
+    },
+    {
+      "id": "con-exceptions",
+      "question": "How does Flask handle exceptions raised while handling a request?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 779,
+          "end_line": 809,
+          "symbol": "Flask.handle_user_exception"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 811,
+          "end_line": 862,
+          "symbol": "Flask.handle_exception"
+        }
+      ]
+    },
+    {
+      "id": "con-appcontext-lifecycle",
+      "question": "How is the application context pushed and popped?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 251,
+          "end_line": 254,
+          "symbol": "AppContext.push"
+        },
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 256,
+          "end_line": 272,
+          "symbol": "AppContext.pop"
+        }
+      ]
+    },
+    {
+      "id": "con-config-pyfile",
+      "question": "How does Flask load configuration from a Python file?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/config.py",
+          "start_line": 187,
+          "end_line": 216,
+          "symbol": "Config.from_pyfile"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 218,
+          "end_line": 254,
+          "symbol": "Config.from_object"
+        }
+      ]
+    },
+    {
+      "id": "con-session-save",
+      "question": "How does Flask serialize the session into a cookie?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 350,
+          "end_line": 398,
+          "symbol": "SecureCookieSessionInterface.save_session"
+        }
+      ]
+    },
+    {
+      "id": "con-session-open",
+      "question": "How does Flask read the session back from the request cookie?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 336,
+          "end_line": 348,
+          "symbol": "SecureCookieSessionInterface.open_session"
+        }
+      ]
+    },
+    {
+      "id": "con-render",
+      "question": "How does template rendering actually work internally?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 126,
+          "end_line": 135,
+          "symbol": "_render"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 138,
+          "end_line": 150,
+          "symbol": "render_template"
+        }
+      ]
+    },
+    {
+      "id": "con-template-loader",
+      "question": "How does Flask choose which Jinja loader to use for templates?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 60,
+          "end_line": 65,
+          "symbol": "DispatchingJinjaLoader.get_source"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 101,
+          "end_line": 109,
+          "symbol": "DispatchingJinjaLoader._iter_loaders"
+        }
+      ]
+    },
+    {
+      "id": "con-request-context-setup",
+      "question": "How is the request context set up for each incoming request?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 367,
+          "end_line": 394,
+          "symbol": "RequestContext.push"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1479,
+          "end_line": 1527,
+          "symbol": "Flask.wsgi_app"
+        }
+      ]
+    },
+    {
+      "id": "con-before-request",
+      "question": "How are `before_request` functions registered and executed?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/sansio/scaffold.py",
+          "start_line": 459,
+          "end_line": 484,
+          "symbol": "Scaffold.before_request"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1271,
+          "end_line": 1296,
+          "symbol": "Flask.preprocess_request"
+        }
+      ]
+    },
+    {
+      "id": "con-json-serialize",
+      "question": "How does Flask serialize Python objects to a JSON response?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/json/provider.py",
+          "start_line": 189,
+          "end_line": 215,
+          "symbol": "DefaultJSONProvider.response"
+        },
+        {
+          "file": "src/flask/json/provider.py",
+          "start_line": 166,
+          "end_line": 179,
+          "symbol": "DefaultJSONProvider.dumps"
+        }
+      ]
+    },
+    {
+      "id": "con-static-files",
+      "question": "How does Flask serve static files?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 308,
+          "end_line": 328,
+          "symbol": "Flask.send_static_file"
+        }
+      ]
+    },
+    {
+      "id": "con-blueprint-register",
+      "question": "How does registering a blueprint attach its routes to the app?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/sansio/blueprints.py",
+          "start_line": 273,
+          "end_line": 377,
+          "symbol": "Blueprint.register"
+        },
+        {
+          "file": "src/flask/sansio/app.py",
+          "start_line": 569,
+          "end_line": 595,
+          "symbol": "App.register_blueprint"
+        }
+      ]
+    },
+    {
+      "id": "con-wsgi-app",
+      "question": "How does Flask act as a WSGI application when the server calls it?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1479,
+          "end_line": 1527,
+          "symbol": "Flask.wsgi_app"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1529,
+          "end_line": 1536,
+          "symbol": "Flask.__call__"
+        }
+      ]
+    },
+    {
+      "id": "con-teardown",
+      "question": "How do teardown functions run at the end of a request?",
+      "type": "conceptual",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1326,
+          "end_line": 1358,
+          "symbol": "Flask.do_teardown_request"
+        },
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 396,
+          "end_line": 431,
+          "symbol": "RequestContext.pop"
+        }
+      ]
+    },
+    {
+      "id": "xref-full-dispatch",
+      "question": "What calls `full_dispatch_request`?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1479,
+          "end_line": 1527,
+          "symbol": "Flask.wsgi_app"
+        }
+      ],
+      "note": "Called in wsgi_app at app.py:1511."
+    },
+    {
+      "id": "xref-dispatch",
+      "question": "Where is the Flask app's `dispatch_request` method called?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 904,
+          "end_line": 920,
+          "symbol": "Flask.full_dispatch_request"
+        }
+      ],
+      "note": "Called in full_dispatch_request at app.py:917."
+    },
+    {
+      "id": "xref-preprocess",
+      "question": "What calls `preprocess_request`?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 904,
+          "end_line": 920,
+          "symbol": "Flask.full_dispatch_request"
+        }
+      ],
+      "note": "Called at app.py:915."
+    },
+    {
+      "id": "xref-handle-user-exception",
+      "question": "What calls `handle_user_exception`?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 904,
+          "end_line": 920,
+          "symbol": "Flask.full_dispatch_request"
+        }
+      ],
+      "note": "Called at app.py:919."
+    },
+    {
+      "id": "xref-finalize",
+      "question": "What calls `finalize_request`?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 904,
+          "end_line": 920,
+          "symbol": "Flask.full_dispatch_request"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 811,
+          "end_line": 862,
+          "symbol": "Flask.handle_exception"
+        }
+      ],
+      "note": "Called at app.py:920 and app.py:862."
+    },
+    {
+      "id": "xref-process-response",
+      "question": "What calls `process_response`?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 922,
+          "end_line": 951,
+          "symbol": "Flask.finalize_request"
+        }
+      ],
+      "note": "Called at app.py:941."
+    },
+    {
+      "id": "xref-raise-routing",
+      "question": "Where is `raise_routing_exception` called?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 879,
+          "end_line": 902,
+          "symbol": "Flask.dispatch_request"
+        }
+      ],
+      "note": "Called at app.py:891."
+    },
+    {
+      "id": "xref-make-response",
+      "question": "Where does Flask call `make_response` to build the final response?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 922,
+          "end_line": 951,
+          "symbol": "Flask.finalize_request"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 139,
+          "end_line": 185,
+          "symbol": "make_response"
+        }
+      ],
+      "note": "app.py:939 (finalize) and helpers.py:185 (helper wrapper)."
+    },
+    {
+      "id": "xref-do-teardown-request",
+      "question": "What calls `do_teardown_request`?",
+      "type": "cross_reference",
+      "gold": [
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 396,
+          "end_line": 431,
+          "symbol": "RequestContext.pop"
+        }
+      ],
+      "note": "Called at ctx.py:410."
+    },
+    {
+      "id": "beh-no-route",
+      "question": "What happens when a request URL doesn't match any route?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 879,
+          "end_line": 902,
+          "symbol": "Flask.dispatch_request"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 478,
+          "end_line": 504,
+          "symbol": "Flask.raise_routing_exception"
+        }
+      ]
+    },
+    {
+      "id": "beh-view-returns-string",
+      "question": "What happens when a view returns a string instead of a Response object?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1129,
+          "end_line": 1269,
+          "symbol": "Flask.make_response"
+        }
+      ]
+    },
+    {
+      "id": "beh-http-exception",
+      "question": "What happens when an HTTPException is raised inside a view?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 779,
+          "end_line": 809,
+          "symbol": "Flask.handle_user_exception"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 744,
+          "end_line": 777,
+          "symbol": "Flask.handle_http_exception"
+        }
+      ]
+    },
+    {
+      "id": "beh-abort",
+      "question": "What happens when `abort(404)` is called?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 266,
+          "end_line": 286,
+          "symbol": "abort"
+        }
+      ]
+    },
+    {
+      "id": "beh-session-modified",
+      "question": "What happens to the session cookie when the session is modified during a request?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 350,
+          "end_line": 398,
+          "symbol": "SecureCookieSessionInterface.save_session"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 247,
+          "end_line": 261,
+          "symbol": "SessionInterface.should_set_cookie"
+        }
+      ]
+    },
+    {
+      "id": "beh-teardown-raises",
+      "question": "What happens when a request's teardown functions need to run after an exception?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1326,
+          "end_line": 1358,
+          "symbol": "Flask.do_teardown_request"
+        }
+      ]
+    },
+    {
+      "id": "beh-json-parse-fail",
+      "question": "What happens when parsing a request's JSON body fails?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/wrappers.py",
+          "start_line": 212,
+          "end_line": 219,
+          "symbol": "Request.on_json_loading_failed"
+        }
+      ]
+    },
+    {
+      "id": "beh-debug-exception",
+      "question": "What happens when an unhandled exception occurs while the app is in debug mode?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 811,
+          "end_line": 862,
+          "symbol": "Flask.handle_exception"
+        }
+      ]
+    },
+    {
+      "id": "beh-flash",
+      "question": "What happens when `flash()` is called during a request?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 311,
+          "end_line": 342,
+          "symbol": "flash"
+        }
+      ]
+    },
+    {
+      "id": "beh-options-request",
+      "question": "What happens when an OPTIONS request comes in with automatic options enabled?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 879,
+          "end_line": 902,
+          "symbol": "Flask.dispatch_request"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 953,
+          "end_line": 964,
+          "symbol": "Flask.make_default_options_response"
+        }
+      ]
+    },
+    {
+      "id": "beh-after-request",
+      "question": "What happens to the response after the view returns, before it's sent?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1298,
+          "end_line": 1324,
+          "symbol": "Flask.process_response"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 922,
+          "end_line": 951,
+          "symbol": "Flask.finalize_request"
+        }
+      ]
+    },
+    {
+      "id": "beh-teardown-appcontext",
+      "question": "What happens when the application context is torn down?",
+      "type": "behavioral",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1360,
+          "end_line": 1384,
+          "symbol": "Flask.do_teardown_appcontext"
+        },
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 256,
+          "end_line": 272,
+          "symbol": "AppContext.pop"
+        }
+      ]
+    }
+  ]
+}
