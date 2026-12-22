@@ -175,4 +175,4 @@ printf '%s' "$GEMINI_API_KEY" | gcloud secrets create gemini-api-key --project <
 deploy/cloudrun/deploy.sh <project> <gemini model> [region]
 ```
 
-The live demo uses `gemini-3.5-flash-lite` and serves dense, BM25 and hybrid (no reranker), runs at most one instance, and caps `/api/ask` at 20 calls per IP per hour.
+Every push to `master` is tested and redeployed by GitHub Actions (`.github/workflows/deploy.yml`), using keyless Workload Identity Federation, so no Google credentials are stored in GitHub. The live demo uses `gemini-3.5-flash-lite` and serves dense, BM25 and hybrid (no reranker), runs at most one instance, and caps `/api/ask` at 20 calls per IP per hour.

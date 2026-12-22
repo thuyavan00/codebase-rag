@@ -11,6 +11,10 @@
 #           --project <gcp-project-id> --data-file=-
 #
 # Re-run the script to ship a new version; every step is idempotent.
+#
+# CI (.github/workflows/deploy.yml) sets SKIP_SETUP=1: the one-time setup steps
+# (enable APIs, grant secret access, create the registry repo) need broader
+# permissions than the GitHub deployer service account has, and are already done.
 set -euo pipefail
 
 project="${1:?usage: $0 <gcp-project-id> <gemini-model> [region]}"
@@ -30,6 +34,7 @@ image="${region}-docker.pkg.dev/${project}/${repo}/${service}:${tag}"
 
 gc() { gcloud --project "$project" --quiet "$@"; }
 
+if [ "${SKIP_SETUP:-0}" != "1" ]; then
 echo "==> Enabling APIs"
 gc services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
 
@@ -47,6 +52,8 @@ gc secrets add-iam-policy-binding "$secret" \
 echo "==> Artifact Registry repo"
 gc artifacts repositories describe "$repo" --location "$region" >/dev/null 2>&1 \
   || gc artifacts repositories create "$repo" --repository-format docker --location "$region"
+fi
+
 gcloud auth configure-docker "${region}-docker.pkg.dev" --quiet >/dev/null
 
 echo "==> Building $image"
