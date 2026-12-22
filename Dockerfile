@@ -54,7 +54,8 @@ RUN git clone --depth 1 --branch 3.1.0 https://github.com/pallets/flask.git corp
 ENV HF_HUB_OFFLINE=1 \
     CRAG_LLM_PROVIDER=openai \
     CRAG_API_CONFIGS=dense,bm25,hybrid \
-    CRAG_ASK_RATE_LIMIT_PER_HOUR=20
+    CRAG_ASK_RATE_LIMIT_PER_HOUR=20 \
+    CRAG_TRUSTED_PROXY_HOPS=1
 
 # Cloud Run tells the container which port to serve on via $PORT.
 EXPOSE 8080

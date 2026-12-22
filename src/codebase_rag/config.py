@@ -89,3 +89,8 @@ API_CONFIGS = [
 # Max /api/ask calls per client IP per hour (0 = unlimited). Protects the free
 # LLM quota from a single visitor.
 ASK_RATE_LIMIT_PER_HOUR = int(os.environ.get("CRAG_ASK_RATE_LIMIT_PER_HOUR", "0"))
+# How many X-Forwarded-For entries, counted from the right, were appended by
+# proxies we trust. The client can put anything in the header, but each proxy
+# appends what it saw, so the trustworthy client IP is that many from the end.
+# Cloud Run's front end appends one; 0 = no proxy, use the socket address.
+TRUSTED_PROXY_HOPS = int(os.environ.get("CRAG_TRUSTED_PROXY_HOPS", "0"))

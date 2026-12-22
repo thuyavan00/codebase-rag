@@ -18,7 +18,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from codebase_rag.config import API_CONFIGS, ASK_RATE_LIMIT_PER_HOUR
+from codebase_rag.config import API_CONFIGS, ASK_RATE_LIMIT_PER_HOUR, TRUSTED_PROXY_HOPS
+from codebase_rag.netutil import client_ip
 from codebase_rag.retrievers import CONFIG_LABELS, build_retriever
 
 # Configs this deployment serves, in the canonical order.
@@ -55,9 +56,11 @@ _ask_log: dict[str, deque[float]] = defaultdict(deque)
 def _check_rate_limit(request: Request) -> None:
     if ASK_RATE_LIMIT_PER_HOUR <= 0:
         return
-    # Behind a proxy (e.g. Cloud Run) the client IP is in X-Forwarded-For.
-    forwarded = request.headers.get("x-forwarded-for", "")
-    ip = forwarded.split(",")[0].strip() or (request.client.host if request.client else "?")
+    ip = client_ip(
+        request.headers.get("x-forwarded-for", ""),
+        request.client.host if request.client else "?",
+        TRUSTED_PROXY_HOPS,
+    )
     now = time.monotonic()
     log = _ask_log[ip]
     while log and now - log[0] > 3600:
