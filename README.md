@@ -90,6 +90,7 @@ Neither is sufficient alone. Fusing them with [Reciprocal Rank Fusion](src/codeb
 - **Chunk cap sized to the embedding window**, so chunks are never silently truncated at embed time. Only the largest handful of methods split — into contiguous, numbered, still-citable parts.
 - **BM25 in-process, dense in Qdrant.** Keeps the sparse path transparent and easy to reason about for the eval; Qdrant does the ANN heavy lifting. RRF avoids having to calibrate cosine scores against BM25 scores (different scales).
 - **Local generation via Ollama (`qwen2.5-coder`).** No API keys, fully reproducible. Defaults to the 3B model because it fits a 4GB GPU; the 7B spills to CPU and prefill over a RAG context crawls.
+- **Hosted demo swaps only the edges.** Free hosts have no GPU, so the demo (on Cloud Run) generates with Gemini through its OpenAI-compatible API, and runs Qdrant in embedded mode (433 chunks don't need a database server). Retrieval — the part the eval measures — is identical to local.
 
 ## What I'd do differently at scale
 
@@ -142,13 +143,32 @@ src/codebase_rag/
   retrieve.py      dense retriever + Retriever protocol
   fuse.py          reciprocal rank fusion (hybrid)
   rerank.py        cross-encoder reranker
-  generate.py      Ollama answer generation with citations
+  generate.py      answer generation with citations (Ollama, or any OpenAI-compatible API)
+  qdrant.py        shared Qdrant client: server URL or embedded local directory
   eval/            schema · harness (recall@k) · authored questions · comparison table
   api.py           FastAPI service
   static/          single-page UI
 evalset/           the version-controlled, commit-pinned eval set
+Dockerfile         self-contained demo image (CPU torch, index built in)
+deploy/cloudrun/   Cloud Run deploy script
 ```
 
 ## Live demo
 
-Runs locally end-to-end today (`uvicorn codebase_rag.api:app`). A hosted link is the remaining step — deferred on a hosting choice, since the local stack needs Qdrant + Ollama + a GPU.
+The demo runs as one Docker image on **Google Cloud Run**: FastAPI + UI, with the embedding model and vector index built into the image, and Gemini for generation. It scales to zero when idle, so the first visit after a quiet spell takes 20–40 s to start.
+
+Run the same image locally:
+
+```bash
+docker build -t codebase-rag .
+docker run -p 8080:8080 -e GEMINI_API_KEY=... -e CRAG_LLM_MODEL=<gemini model> codebase-rag
+```
+
+Deploy (one-time setup: install the `gcloud` CLI, `gcloud auth login`, and a GCP project with billing enabled):
+
+```bash
+printf '%s' "$GEMINI_API_KEY" | gcloud secrets create gemini-api-key --project <project> --data-file=-
+deploy/cloudrun/deploy.sh <project> <gemini model> [region]
+```
+
+The demo serves dense, BM25 and hybrid (no reranker), runs at most one instance, and caps `/api/ask` at 20 calls per IP per hour.

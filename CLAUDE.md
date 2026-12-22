@@ -52,15 +52,17 @@ The brief suggests but does not commit to: tree-sitter (parsing), a code-tuned e
 - `src/codebase_rag/embed.py` — `Embedder` wraps sentence-transformers (lazy torch import). `chunk_embedding_text()` prepends path+symbol before embedding — gives the dense model a little of the identifier signal BM25 gets for free.
 - `src/codebase_rag/index.py` — embeds chunks and upserts them to Qdrant (vector + full chunk metadata as payload).
 - `src/codebase_rag/retrieve.py` — `Retrieved` result model + `DenseRetriever`. A `Retriever` Protocol is defined so BM25/hybrid/rerank (step 4) drop in without touching callers.
-- `src/codebase_rag/generate.py` — Ollama-backed answer generation; formats retrieved chunks into a cited context block, instructs answer-only-from-context.
+- `src/codebase_rag/generate.py` — answer generation; formats retrieved chunks into a cited context block, instructs answer-only-from-context. Backend by `CRAG_LLM_PROVIDER`: `ollama` (default, local) or `openai` (any OpenAI-compatible API; the hosted demo uses Gemini).
+- `src/codebase_rag/qdrant.py` — `get_client(location)`: one cached client per location. An `http(s)://` `CRAG_QDRANT_URL` is a server; anything else is a local directory opened in **embedded mode** (no server). Embedded mode locks its folder, so always go through `get_client` — never construct a second `QdrantClient` on the same path.
 - `src/codebase_rag/cli.py` — Typer app exposed as `crag`; one subcommand per stage (`ingest`, `inspect`, `index`, `search`, `ask`).
 - `src/codebase_rag/config.py` — paths, pinned Flask commit, and model/service settings (all env-overridable via `CRAG_*`). **The eval set is pinned to `FLASK_COMMIT`; changing it invalidates every question's line ranges.**
 - `corpus/`, `data/` — git-ignored (vendored repo, generated chunks).
+- `Dockerfile` + `deploy/cloudrun/` — the hosted demo (see Deployment).
 
 ## Services & models
 
 - **Qdrant** runs in Docker (`qdrant-crag` container) on `:6333`, backed by the Docker-named volume `qdrant_crag_storage` (a host bind-mount hit a container-user permission error — use the named volume). Start: `docker start qdrant-crag` (or the `docker run` in Commands).
-- **Ollama** serves generation locally on `:11434`. Models pulled: `qwen2.5-coder:3b` (default) and `:7b`.
+- **Ollama** serves generation locally on `:11434` (default provider; the hosted demo uses Gemini instead — see Deployment). Models pulled: `qwen2.5-coder:3b` (default) and `:7b`.
 - **This box has a 4GB GPU (GTX 1650).** The 7B code model spills to CPU and prefill over a RAG-sized context crawls (>180s); the **3B default fits in VRAM**. Keep generation on 3B for the eval loop; `CRAG_OLLAMA_MODEL=qwen2.5-coder:7b crag ask …` for one-off higher-quality answers.
 - **Embeddings:** `Alibaba-NLP/gte-modernbert-base` (768-dim, 8192 ctx). Chosen over the code-tuned jina model because jina's custom remote code breaks on transformers 5.x. If revisiting, the constraint is *natively-supported architecture*, not just code-tuned.
 
@@ -80,6 +82,15 @@ Tooling is `uv` with the venv pinned to Python 3.12 (the ML stack has no 3.14 wh
 - Run retrieval eval: `.venv/bin/crag eval --config "AST chunking, dense only"`
 - Run tests: `.venv/bin/python -m pytest -q`
 - Single test: `.venv/bin/python -m pytest tests/test_ast_chunker.py::test_line_ranges_match_source_exactly -q`
+
+## Deployment (hosted demo)
+
+- Target: **Google Cloud Run** (scale-to-zero container; free tier covers demo traffic, but the project needs a billing account). Hugging Face Spaces was the first choice, but as of Dec 2026 Docker/Gradio Spaces need a paid PRO plan. No GPU on Cloud Run, so generation is **Gemini** via its OpenAI-compatible endpoint, and Qdrant runs **embedded** inside the app.
+- The `Dockerfile` installs deps from `uv.lock` but swaps in **CPU-only torch** (filters `torch|triton|nvidia-|cuda-` out of `uv export`). It clones Flask at the pinned tag, verifies `FLASK_COMMIT`, and runs `crag ingest` + `crag index` at **build** time, so the chunks, index and embedding model are in the image (`HF_HUB_OFFLINE=1` at runtime). Serves on `$PORT` (default 8080). Image ≈1.7 GB, ≈420 MB RAM.
+- Runtime config: `GEMINI_API_KEY` (Secret Manager secret `gemini-api-key`) and `CRAG_LLM_MODEL` (env var; no default, because Gemini model names change). Demo guards: `CRAG_API_CONFIGS=dense,bm25,hybrid` (no reranker), `CRAG_ASK_RATE_LIMIT_PER_HOUR=20` (in-memory, per IP from `X-Forwarded-For`; exact because `--max-instances 1`). `/api/ask` takes no `model` field, so visitors can't choose which model the key is used for.
+- Publish: `deploy/cloudrun/deploy.sh <project> <gemini-model> [region]` builds locally with Docker, pushes to Artifact Registry (repo `crag`), deploys service `codebase-rag` (1 GiB, 1 vCPU, CPU boost, 0–1 instances), and prunes all but the 2 newest images. Idempotent; re-run to ship.
+- Keep the Gemini API key in a Google project **without** billing, so Gemini stays on its free tier.
+- Local smoke test: `docker build -t codebase-rag . && docker run -p 8080:8080 -e GEMINI_API_KEY=… -e CRAG_LLM_MODEL=… codebase-rag`.
 
 ## Eval harness (the crown jewel)
 
