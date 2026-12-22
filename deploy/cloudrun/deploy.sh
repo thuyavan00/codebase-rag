@@ -26,7 +26,9 @@ secret="gemini-api-key"
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 tag="$(git -C "$repo_root" rev-parse --short HEAD)"
-if [ -n "$(git -C "$repo_root" status --porcelain)" ]; then
+# Untracked files don't count: in CI the auth action drops a credentials file
+# into the checkout (excluded from the image by .dockerignore).
+if [ -n "$(git -C "$repo_root" status --porcelain --untracked-files=no)" ]; then
   tag="${tag}-dirty"
   echo "Note: working tree has uncommitted changes; they are included in this build."
 fi
@@ -57,7 +59,9 @@ fi
 gcloud auth configure-docker "${region}-docker.pkg.dev" --quiet >/dev/null
 
 echo "==> Building $image"
-docker build --platform linux/amd64 -t "$image" "$repo_root"
+# --provenance=false: push a single image manifest, not an index with an
+# attestation; the attestation's child manifest breaks the pruning below.
+docker build --platform linux/amd64 --provenance=false -t "$image" "$repo_root"
 docker push "$image"
 
 # max-instances=1 caps the bill and keeps the in-memory /api/ask rate limit exact.
@@ -82,7 +86,8 @@ gc artifacts docker images list "${region}-docker.pkg.dev/${project}/${repo}/${s
   | tail -n +3 \
   | while read -r digest; do
       gc artifacts docker images delete \
-        "${region}-docker.pkg.dev/${project}/${repo}/${service}@${digest}" --delete-tags
+        "${region}-docker.pkg.dev/${project}/${repo}/${service}@${digest}" --delete-tags \
+        || echo "Warning: could not delete ${digest}; leaving it." >&2
     done
 
 echo

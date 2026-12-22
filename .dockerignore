@@ -6,3 +6,4 @@ qdrant_storage
 **/__pycache__
 .pytest_cache
 .env
+gha-creds-*.json
