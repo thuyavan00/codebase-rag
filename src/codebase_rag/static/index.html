@@ -58,7 +58,7 @@ async function loadConfigs() {
   try {
     const r = await fetch("/api/configs"); const d = await r.json();
     $("#config").innerHTML = d.configs.map(c =>
-      `<option value="${c}"${c==="hybrid"?" selected":""}>${d.labels[c]}</option>`).join("");
+      `<option value="${c}"${c===d.default?" selected":""}>${d.labels[c]}</option>`).join("");
   } catch (e) { /* API may not be up yet */ }
 }
 loadConfigs();
@@ -84,13 +84,18 @@ async function go(endpoint){
     const body = endpoint==="ask" ? {question:q,config} : {query:q,config};
     const r = await fetch(`/api/${endpoint}`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const d = await r.json();
+    if(!r.ok){
+      const msg = typeof d.detail==="string" ? d.detail : `Request failed (${r.status})`;
+      out.innerHTML = `<div class="answer">${esc(msg)}</div>`;
+      return;
+    }
     let html = "";
     if(d.answer!==undefined)
       html += `<div class="answer"><div class="tag">answer · ${esc(d.model)} · ${esc(config)}</div>\n${esc(d.answer)}</div>`;
     html += renderSources(d.sources||[]);
     out.innerHTML = html;
   } catch(e){ out.innerHTML = `<div class="answer">Error: ${esc(String(e))}</div>`; }
-  $("#askBtn").disabled = $("#searchBtn").disabled = false;
+  finally { $("#askBtn").disabled = $("#searchBtn").disabled = false; }
 }
 $("#askBtn").onclick = () => go("ask");
 $("#searchBtn").onclick = () => go("search");

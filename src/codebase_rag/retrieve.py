@@ -43,11 +43,11 @@ class DenseRetriever:
         url: str = QDRANT_URL,
         collection: str = QDRANT_COLLECTION,
     ):
-        from qdrant_client import QdrantClient
+        from codebase_rag.qdrant import get_client
 
         self.embedder = embedder or Embedder()
         self.collection = collection
-        self.client = QdrantClient(url=url, timeout=60)
+        self.client = get_client(url)
 
     def search(self, query: str, k: int = 5) -> list[Retrieved]:
         vec = self.embedder.embed_query(query)

@@ -17,7 +17,7 @@ from codebase_rag.config import (
     EVAL_REPORTS_DIR,
     FLASK_DIR,
     FLASK_EVALSET_PATH,
-    OLLAMA_MODEL,
+    default_model,
     QDRANT_COLLECTION,
 )
 from codebase_rag.ingest import ingest_repo, read_chunks, write_chunks
@@ -117,7 +117,9 @@ def search(
 def ask(
     question: str = typer.Argument(..., help="Natural-language question about the codebase."),
     k: int = typer.Option(5, "-k", "--k", help="Chunks to retrieve as context."),
-    model: str = typer.Option(OLLAMA_MODEL, help="Ollama model for generation."),
+    model: str = typer.Option(
+        "", help="Generation model (default: CRAG_OLLAMA_MODEL, or CRAG_LLM_MODEL with the openai provider)."
+    ),
 ) -> None:
     """Retrieve context and generate a cited answer (end-to-end)."""
     from codebase_rag.generate import generate_answer
@@ -125,6 +127,7 @@ def ask(
 
     with console.status("Retrieving..."):
         results = DenseRetriever().search(question, k=k)
+    model = model or default_model()
     with console.status(f"Generating with {model}..."):
         answer = generate_answer(question, results, model=model)
 

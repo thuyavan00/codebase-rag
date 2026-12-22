@@ -48,7 +48,9 @@ EMBED_MODEL = os.environ.get("CRAG_EMBED_MODEL", "Alibaba-NLP/gte-modernbert-bas
 # strong on retrieval reranking, fits the 4GB GPU.
 RERANK_MODEL = os.environ.get("CRAG_RERANK_MODEL", "BAAI/bge-reranker-base")
 
-# Qdrant.
+# Qdrant. An http(s) URL means a Qdrant server; anything else is treated as a
+# local directory and opened in qdrant-client's embedded mode (no server) — that
+# is how the hosted demo runs, since 433 chunks don't need a database service.
 QDRANT_URL = os.environ.get("CRAG_QDRANT_URL", "http://localhost:6333")
 QDRANT_COLLECTION = os.environ.get("CRAG_QDRANT_COLLECTION", "flask_chunks")
 
@@ -58,3 +60,32 @@ QDRANT_COLLECTION = os.environ.get("CRAG_QDRANT_COLLECTION", "flask_chunks")
 # tractable. Override with CRAG_OLLAMA_MODEL=qwen2.5-coder:7b for higher quality.
 OLLAMA_URL = os.environ.get("CRAG_OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("CRAG_OLLAMA_MODEL", "qwen2.5-coder:3b")
+
+# Generation backend: "ollama" (local, default) or "openai" — any
+# OpenAI-compatible chat-completions API. The hosted demo uses Gemini through
+# Google's OpenAI-compatible endpoint, since free hosts have no GPU for Ollama.
+LLM_PROVIDER = os.environ.get("CRAG_LLM_PROVIDER", "ollama")
+LLM_BASE_URL = os.environ.get(
+    "CRAG_LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"
+)
+# No default: hosted model names change often — set it to one your key can use.
+LLM_MODEL = os.environ.get("CRAG_LLM_MODEL", "")
+LLM_API_KEY = os.environ.get("CRAG_LLM_API_KEY") or os.environ.get("GEMINI_API_KEY", "")
+
+
+def default_model() -> str:
+    """The model name generation uses when the caller doesn't pick one."""
+    return OLLAMA_MODEL if LLM_PROVIDER == "ollama" else LLM_MODEL
+
+
+# --- Hosted-demo guards -------------------------------------------------------
+# Retriever configs the API serves. The demo drops "rerank" (a second model in
+# RAM, and not the best-measured config).
+API_CONFIGS = [
+    c.strip()
+    for c in os.environ.get("CRAG_API_CONFIGS", "dense,bm25,hybrid,rerank").split(",")
+    if c.strip()
+]
+# Max /api/ask calls per client IP per hour (0 = unlimited). Protects the free
+# LLM quota from a single visitor.
+ASK_RATE_LIMIT_PER_HOUR = int(os.environ.get("CRAG_ASK_RATE_LIMIT_PER_HOUR", "0"))

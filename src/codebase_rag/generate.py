@@ -1,6 +1,8 @@
 """Answer generation over retrieved code, grounded with source citations.
 
-Backed by a local Ollama model. The generator is deliberately thin: it formats
+Two backends: a local Ollama model (default, for development and the eval loop)
+and any OpenAI-compatible chat-completions API (the hosted demo uses Gemini this
+way). Pick with CRAG_LLM_PROVIDER. The generator is deliberately thin: it formats
 retrieved chunks into a context block, instructs the model to answer only from
 that context and cite sources, and returns the answer plus the chunks used.
 """
@@ -13,7 +15,13 @@ import urllib.request
 
 from pydantic import BaseModel
 
-from codebase_rag.config import OLLAMA_MODEL, OLLAMA_URL
+from codebase_rag.config import (
+    LLM_API_KEY,
+    LLM_BASE_URL,
+    LLM_PROVIDER,
+    OLLAMA_URL,
+    default_model,
+)
 from codebase_rag.retrieve import Retrieved
 
 SYSTEM_PROMPT = """You are a precise code-Q&A assistant answering questions about \
@@ -69,13 +77,53 @@ def _ollama_generate(prompt: str, *, model: str, url: str, timeout: float) -> st
         ) from e
 
 
+def _openai_generate(
+    prompt: str, *, model: str, base_url: str, api_key: str, timeout: float
+) -> str:
+    if not model:
+        raise RuntimeError("Set CRAG_LLM_MODEL to a model your API key can use.")
+    if not api_key:
+        raise RuntimeError("Set CRAG_LLM_API_KEY (or GEMINI_API_KEY).")
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.1,
+    }
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/chat/completions",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = json.loads(resp.read())
+    except urllib.error.HTTPError as e:  # pragma: no cover - network dependent
+        detail = e.read().decode(errors="replace")[:500]
+        raise RuntimeError(f"LLM API returned {e.code}: {detail}") from e
+    except urllib.error.URLError as e:  # pragma: no cover - network dependent
+        raise RuntimeError(f"LLM API request failed ({e}).") from e
+    return (body["choices"][0]["message"]["content"] or "").strip()
+
+
 def generate_answer(
     question: str,
     chunks: list[Retrieved],
     *,
-    model: str = OLLAMA_MODEL,
-    url: str = OLLAMA_URL,
+    model: str | None = None,
+    provider: str = LLM_PROVIDER,
     timeout: float = 180.0,
 ) -> Answer:
-    text = _ollama_generate(build_prompt(question, chunks), model=model, url=url, timeout=timeout)
+    model = model or default_model()
+    prompt = build_prompt(question, chunks)
+    if provider == "ollama":
+        text = _ollama_generate(prompt, model=model, url=OLLAMA_URL, timeout=timeout)
+    elif provider == "openai":
+        text = _openai_generate(
+            prompt, model=model, base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=timeout
+        )
+    else:
+        raise ValueError(f"Unknown CRAG_LLM_PROVIDER {provider!r} (use 'ollama' or 'openai')")
     return Answer(question=question, text=text, used=chunks, model=model)

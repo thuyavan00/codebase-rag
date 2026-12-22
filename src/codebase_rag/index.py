@@ -9,14 +9,7 @@ from __future__ import annotations
 from codebase_rag.chunking import Chunk
 from codebase_rag.config import QDRANT_COLLECTION, QDRANT_URL
 from codebase_rag.embed import Embedder
-
-
-def _client(url: str):
-    from qdrant_client import QdrantClient
-
-    # Generous timeout: the first embed+upsert can run while the box is busy
-    # (model downloads, cold caches); a short default trips too easily.
-    return QdrantClient(url=url, timeout=120)
+from codebase_rag.qdrant import get_client
 
 
 def _point_id(chunk_id: str) -> int:
@@ -37,7 +30,7 @@ def build_index(
     from qdrant_client import models
 
     embedder = embedder or Embedder()
-    client = _client(url)
+    client = get_client(url)
 
     client.recreate_collection(
         collection_name=collection,
