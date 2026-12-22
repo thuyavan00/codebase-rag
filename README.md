@@ -6,6 +6,8 @@ The headline result:
 
 > **AST-aware chunking plus hybrid retrieval lifts recall@5 from 84.3% to 92.2%, and more than doubles whole-unit retrieval (contain@5 33.3% → 82.4%) versus a naive fixed-size + dense baseline.** Every number here is reproducible with one command against a 51-question, commit-pinned eval set.
 
+🔗 **Live demo: [codebase-rag-609251500413.us-central1.run.app](https://codebase-rag-609251500413.us-central1.run.app)** — ask anything about Flask's source; answers cite file and line range. (Scales to zero when idle, so the first visit may take ~30 s.)
+
 📖 For the full engineering rationale — data flow, chunking algorithm, retrieval math, and the complete per-question-type eval breakdown — see **[docs/DESIGN.md](docs/DESIGN.md)**.
 
 ## Why RAG (and not long-context or fine-tuning)?
@@ -155,6 +157,8 @@ deploy/cloudrun/   Cloud Run deploy script
 
 ## Live demo
 
+**[Open the live demo →](https://codebase-rag-609251500413.us-central1.run.app)**
+
 The demo runs as one Docker image on **Google Cloud Run**: FastAPI + UI, with the embedding model and vector index built into the image, and Gemini for generation. It scales to zero when idle, so the first visit after a quiet spell takes 20–40 s to start.
 
 Run the same image locally:
@@ -171,4 +175,4 @@ printf '%s' "$GEMINI_API_KEY" | gcloud secrets create gemini-api-key --project <
 deploy/cloudrun/deploy.sh <project> <gemini model> [region]
 ```
 
-The demo serves dense, BM25 and hybrid (no reranker), runs at most one instance, and caps `/api/ask` at 20 calls per IP per hour.
+The live demo uses `gemini-3.5-flash-lite` and serves dense, BM25 and hybrid (no reranker), runs at most one instance, and caps `/api/ask` at 20 calls per IP per hour.
