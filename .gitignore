@@ -21,3 +21,6 @@ qdrant_storage/
 
 # Env
 .env
+
+# Personal Obsidian vault (interview prep, post drafts) — kept local
+vault/

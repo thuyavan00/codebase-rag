@@ -61,6 +61,7 @@ The brief suggests but does not commit to: tree-sitter (parsing), a code-tuned e
 - `src/codebase_rag/config.py` — paths, pinned Flask commit, and model/service settings (all env-overridable via `CRAG_*`). **The eval set is pinned to `FLASK_COMMIT`; changing it invalidates every question's line ranges.**
 - `corpus/`, `data/` — git-ignored (vendored repo, generated chunks).
 - `Dockerfile` + `deploy/cloudrun/` — the hosted demo (see Deployment).
+- `vault/` — **local only, git-ignored**: Obsidian knowledge base for interview prep (start at `vault/Home.md`): how each component works, why, the numbers, and debugging war stories. **When architecture, numbers or deployment change, update the matching vault note** — it's only useful if it matches the code. Notes link with `[[Note Name]]`; keep every link resolving.
 
 ## Services & models
 
