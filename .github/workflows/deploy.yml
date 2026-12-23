@@ -48,7 +48,16 @@ jobs:
           workload_identity_provider: projects/609251500413/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: github-deployer@codebase-rag-122226377.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@v3
+      # A docker-container builder, so the build can export its cache.
+      - uses: docker/setup-buildx-action@v4
       - name: Build, push, deploy
         env:
           SKIP_SETUP: "1"
+          # Build cache lives next to the image in Artifact Registry (separate
+          # package, so deploy.sh's image pruning never touches it). With
+          # mode=max the index stage is cached: pushes that don't touch the
+          # chunker/embedder skip the ~10 min CPU embedding step.
+          DOCKER_BUILD_FLAGS: >-
+            --cache-from type=registry,ref=us-central1-docker.pkg.dev/codebase-rag-122226377/crag/codebase-rag-cache:main
+            --cache-to type=registry,ref=us-central1-docker.pkg.dev/codebase-rag-122226377/crag/codebase-rag-cache:main,mode=max,image-manifest=true,oci-mediatypes=true
         run: deploy/cloudrun/deploy.sh "$GCP_PROJECT" "$GEMINI_MODEL"

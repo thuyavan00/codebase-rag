@@ -61,8 +61,11 @@ gcloud auth configure-docker "${region}-docker.pkg.dev" --quiet >/dev/null
 echo "==> Building $image"
 # --provenance=false: push a single image manifest, not an index with an
 # attestation; the attestation's child manifest breaks the pruning below.
-docker build --platform linux/amd64 --provenance=false -t "$image" "$repo_root"
-docker push "$image"
+# DOCKER_BUILD_FLAGS lets CI add a registry build cache, so the slow embedding
+# stage is reused across runs (needs a docker-container buildx builder).
+# shellcheck disable=SC2086
+docker buildx build --platform linux/amd64 --provenance=false ${DOCKER_BUILD_FLAGS:-} \
+  -t "$image" --push "$repo_root"
 
 # max-instances=1 caps the bill and keeps the in-memory /api/ask rate limit exact.
 # min-instances=0 scales to zero when idle (cold start ~20-40 s on first visit).
