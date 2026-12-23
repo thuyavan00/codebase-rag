@@ -12,13 +12,23 @@ from __future__ import annotations
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from codebase_rag.config import API_CONFIGS, ASK_RATE_LIMIT_PER_HOUR, TRUSTED_PROXY_HOPS
+from codebase_rag import browse
+from codebase_rag.config import (
+    API_CONFIGS,
+    ASK_RATE_LIMIT_PER_HOUR,
+    CHUNKS_PATH,
+    FLASK_COMMIT,
+    FLASK_DIR,
+    TRUSTED_PROXY_HOPS,
+)
+from codebase_rag.ingest import read_chunks
 from codebase_rag.netutil import client_ip
 from codebase_rag.retrievers import CONFIG_LABELS, build_retriever
 
@@ -138,6 +148,40 @@ def ask(req: AskRequest, request: Request) -> dict:
         "model": answer.model,
         "sources": [_to_source(r) for r in results],
     }
+
+
+# --- Code browser -------------------------------------------------------------
+# The source never changes within a deployment, so let browsers cache it.
+_CACHE = {"Cache-Control": "public, max-age=3600"}
+
+
+@lru_cache(maxsize=1)
+def _file_index() -> tuple[list[dict], frozenset[str]]:
+    files = browse.file_index(read_chunks(CHUNKS_PATH))
+    return files, frozenset(f["path"] for f in files)
+
+
+@app.get("/api/files")
+def files(response: Response) -> dict:
+    response.headers.update(_CACHE)
+    return {"repo": "pallets/flask", "commit": FLASK_COMMIT, "files": _file_index()[0]}
+
+
+@app.get("/api/file")
+def file(path: str, response: Response) -> dict:
+    index, allowed = _file_index()
+    try:
+        text = browse.read_source(FLASK_DIR, path, allowed)
+    except browse.SourceNotFound:
+        raise HTTPException(404, f"Not an indexed file: {path!r}") from None
+    language = next(f["language"] for f in index if f["path"] == path)
+    response.headers.update(_CACHE)
+    return {"path": path, "lines": browse.highlight_lines(text, language)}
+
+
+@app.get("/api/highlight.css")
+def highlight_css() -> Response:
+    return Response(browse.highlight_css(), media_type="text/css", headers=_CACHE)
 
 
 @app.get("/", response_class=HTMLResponse)

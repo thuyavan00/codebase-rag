@@ -4,102 +4,351 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Codebase RAG — ask Flask</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2358a6ff'/><text x='8' y='12' font-size='10' text-anchor='middle' fill='%230d1117' font-family='monospace'>{}</text></svg>" />
+<link rel="stylesheet" href="/api/highlight.css" />
 <style>
-  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --fg:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --code:#0b0f14; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
-  header { padding:24px 20px; border-bottom:1px solid var(--border); }
-  h1 { margin:0; font-size:20px; }
-  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
-  main { max-width:860px; margin:0 auto; padding:20px; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; }
-  input[type=text] { flex:1; min-width:240px; background:var(--panel); border:1px solid var(--border); color:var(--fg); padding:10px 12px; border-radius:8px; font-size:15px; }
-  select, button { background:var(--panel); border:1px solid var(--border); color:var(--fg); padding:10px 12px; border-radius:8px; font-size:14px; cursor:pointer; }
-  button.primary { background:var(--accent); color:#08111f; border-color:var(--accent); font-weight:600; }
-  button:disabled { opacity:.5; cursor:default; }
-  .hint { color:var(--muted); font-size:12px; margin:10px 0 0; }
+  :root {
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2128; --border:#30363d; --fg:#e6edf3; --muted:#8b949e;
+    --accent:#58a6ff; --code:#0b0f14; --sel:rgba(56,139,253,.18); --sel-edge:#58a6ff;
+    --hit:rgba(210,153,34,.10); --hit-edge:#9e6a03;
+    --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         background:var(--bg); color:var(--fg); display:flex; flex-direction:column; }
+  button, select, input { font:inherit; color:inherit; }
+
+  /* Top bar */
+  header { padding:12px 16px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:8px; }
+  .brand { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:17px; }
+  .sub { color:var(--muted); font-size:12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  #q { flex:1; min-width:220px; background:var(--panel); border:1px solid var(--border); padding:8px 12px; border-radius:8px; }
+  #q:focus { outline:none; border-color:var(--accent); }
+  select, .btn { background:var(--panel); border:1px solid var(--border); padding:8px 12px; border-radius:8px; cursor:pointer; }
+  .btn.primary { background:var(--accent); color:#08111f; border-color:var(--accent); font-weight:600; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .hint { color:var(--muted); font-size:12px; }
   .hint a { color:var(--accent); cursor:pointer; }
-  .answer { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; margin-top:20px; white-space:pre-wrap; }
-  .answer .tag { color:var(--muted); font-size:12px; }
-  .sources { margin-top:20px; }
-  .src { border:1px solid var(--border); border-radius:10px; margin-bottom:10px; overflow:hidden; }
-  .src summary { padding:10px 14px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; background:var(--panel); }
-  .src .cite { color:var(--accent); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; }
-  .src .score { color:var(--muted); font-size:12px; }
-  .src pre { margin:0; padding:14px; background:var(--code); overflow:auto; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
-  .spinner { color:var(--muted); margin-top:20px; }
+  #filesToggle { display:none; }
+
+  /* Three panes */
+  .panes { flex:1; min-height:0; display:grid; grid-template-columns:250px minmax(0,1fr) 400px; }
+  .pane { min-height:0; overflow:auto; }
+  .pane + .pane { border-left:1px solid var(--border); }
+  .pane-title { position:sticky; top:0; z-index:1; background:var(--bg); padding:10px 12px 6px; color:var(--muted);
+                font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+
+  /* File tree */
+  #tree { padding:0 6px 12px; font-size:13px; }
+  #tree details > summary { list-style:none; cursor:pointer; padding:2px 6px; border-radius:6px; color:var(--muted); }
+  #tree details > summary::-webkit-details-marker { display:none; }
+  #tree details > summary::before { content:"›"; display:inline-block; width:14px; text-align:center; font-size:15px; line-height:1; transition:transform .1s; }
+  #tree details[open] > summary::before { transform:rotate(90deg); }
+  #tree .kids { padding-left:12px; }
+  .file { display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%; text-align:left;
+          background:none; border:0; padding:2px 6px 2px 20px; border-radius:6px; cursor:pointer; font-family:var(--mono); font-size:12.5px; }
+  .file:hover { background:var(--panel); }
+  .file.active { background:var(--panel2); color:var(--accent); }
+  .file.has-hits .name { color:#e3b341; }
+  .badge { font-size:10.5px; padding:0 6px; border-radius:10px; background:#3b2e00; color:#e3b341; font-family:inherit; }
+
+  /* Code viewer */
+  #viewer { display:flex; flex-direction:column; overflow:hidden; }
+  .vbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid var(--border); min-height:44px; }
+  .vbar .path { font-family:var(--mono); font-size:13px; }
+  .vbar .range { color:var(--muted); font-size:12px; }
+  .vbar .spacer { flex:1; }
+  .vbar a { color:var(--accent); font-size:12px; text-decoration:none; }
+  .vbar select { padding:4px 8px; font-size:12px; max-width:260px; }
+  #code, #code.hl { flex:1; overflow:auto; background:var(--code); font:12.5px/1.55 var(--mono); }
+  .ln { display:flex; min-width:max-content; border-left:3px solid transparent; }
+  .ln .lnum { flex:none; width:56px; padding-right:14px; text-align:right; color:#484f58; user-select:none; cursor:pointer; }
+  .ln .lcode { white-space:pre; padding-right:24px; }
+  .ln.hit { background:var(--hit); border-left-color:var(--hit-edge); }
+  .ln.sel { background:var(--sel); border-left-color:var(--sel-edge); }
+  .ln.sel .lnum { color:var(--accent); }
+  .empty { margin:auto; max-width:380px; text-align:center; color:var(--muted); padding:40px 20px; }
+  .empty b { color:var(--fg); }
+
+  /* Results */
+  #results { padding:0 12px 16px; }
+  .answer { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:14px; white-space:pre-wrap; }
+  .answer .tag { color:var(--muted); font-size:11.5px; margin-bottom:6px; white-space:normal; }
+  .cite-link { color:var(--accent); cursor:pointer; font-family:var(--mono); font-size:12.5px; text-decoration:underline dotted; }
+  .src { display:block; width:100%; text-align:left; background:var(--panel); border:1px solid var(--border); border-radius:8px;
+         padding:8px 10px; margin-bottom:8px; cursor:pointer; }
+  .src:hover { border-color:#4b5563; }
+  .src.active { border-color:var(--sel-edge); background:#172033; }
+  .src .sym { font-family:var(--mono); font-size:12.5px; color:var(--accent); word-break:break-all; }
+  .src .meta { display:flex; justify-content:space-between; color:var(--muted); font-size:11.5px; margin-top:2px; font-family:var(--mono); }
+  .muted { color:var(--muted); }
+  .spinner { color:var(--muted); padding:8px 2px; }
+  .error { border-color:#6e3630; }
+
+  /* Narrow screens: stack results above the viewer; the tree becomes a drawer. */
+  @media (max-width: 900px) {
+    #filesToggle { display:inline-block; }
+    .panes { grid-template-columns:1fr; grid-template-rows:auto minmax(420px,1fr); overflow:auto; }
+    .pane + .pane { border-left:0; border-top:1px solid var(--border); }
+    #treePane { display:none; }
+    body.show-tree #treePane { display:block; max-height:40vh; }
+    #resultsPane { order:-1; max-height:45vh; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Codebase RAG <span style="color:var(--muted);font-weight:400">— ask questions about Flask</span></h1>
-  <div class="sub">AST-aware chunking · hybrid dense+BM25 retrieval · answers grounded in cited source. Pinned to pallets/flask 3.1.0.</div>
-</header>
-<main>
+  <div class="brand">
+    <h1>Codebase RAG <span class="muted" style="font-weight:400">— ask questions about Flask</span></h1>
+    <span class="sub">AST-aware chunking · hybrid dense+BM25 retrieval · cited answers · pinned to pallets/flask 3.1.0</span>
+  </div>
   <div class="row">
+    <button id="filesToggle" class="btn" title="show the file tree">Files</button>
     <input id="q" type="text" placeholder="e.g. How does url_for build a URL?" autofocus />
     <select id="config" title="retrieval config"></select>
-    <button id="askBtn" class="primary">Ask</button>
-    <button id="searchBtn" title="retrieve sources without generating an answer">Search only</button>
+    <button id="askBtn" class="btn primary">Ask</button>
+    <button id="searchBtn" class="btn" title="retrieve sources without generating an answer">Search only</button>
   </div>
-  <p class="hint">Try:
+  <div class="hint">Try:
     <a data-q="How does Flask dispatch a request to the right view?">dispatch</a> ·
     <a data-q="What calls full_dispatch_request?">what calls X</a> ·
     <a data-q="What happens when a view returns a string?">behavioral</a> ·
     <a data-q="Where is the Config class defined?">definition</a>
-  </p>
-  <div id="out"></div>
-</main>
+  </div>
+</header>
+
+<div class="panes">
+  <nav class="pane" id="treePane" aria-label="Files">
+    <div class="pane-title">Files</div>
+    <div id="tree"></div>
+  </nav>
+
+  <section class="pane" id="viewer" aria-label="Code">
+    <div class="vbar" id="vbar"></div>
+    <div id="code" class="hl">
+      <div class="empty">
+        <b>Ask a question or search</b>, and the best-matching code opens here with the retrieved lines highlighted.
+        <br /><br />Or pick a file on the left to browse the source.
+      </div>
+    </div>
+  </section>
+
+  <aside class="pane" id="resultsPane" aria-label="Results">
+    <div class="pane-title">Answer &amp; sources</div>
+    <div id="results"><p class="muted" style="margin:4px 2px">Results appear here.</p></div>
+  </aside>
+</div>
+
 <script>
 const $ = s => document.querySelector(s);
-const out = $("#out");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
+const state = {
+  repo: "pallets/flask", commit: "", files: [],   // from /api/files
+  fileCache: new Map(),                          // path -> highlighted lines
+  sources: [],                                   // last result's sources
+  current: null,                                 // {path, start, end} being shown
+};
+
+// ---------- data ----------
 async function loadConfigs() {
   try {
-    const r = await fetch("/api/configs"); const d = await r.json();
+    const d = await (await fetch("/api/configs")).json();
     $("#config").innerHTML = d.configs.map(c =>
-      `<option value="${c}"${c===d.default?" selected":""}>${d.labels[c]}</option>`).join("");
+      `<option value="${c}"${c===d.default?" selected":""}>${esc(d.labels[c])}</option>`).join("");
   } catch (e) { /* API may not be up yet */ }
 }
-loadConfigs();
 
+async function loadFiles() {
+  const d = await (await fetch("/api/files")).json();
+  state.repo = d.repo; state.commit = d.commit; state.files = d.files;
+  renderTree();
+}
+
+async function fileLines(path) {
+  if (!state.fileCache.has(path)) {
+    const r = await fetch(`/api/file?path=${encodeURIComponent(path)}`);
+    if (!r.ok) throw new Error(`Could not load ${path}`);
+    state.fileCache.set(path, (await r.json()).lines);
+  }
+  return state.fileCache.get(path);
+}
+
+// ---------- file tree ----------
+function buildTree(paths) {
+  const root = { dirs: {}, files: [] };
+  for (const p of paths) {
+    const parts = p.split("/"); let node = root;
+    for (const d of parts.slice(0, -1)) node = node.dirs[d] ??= { dirs: {}, files: [] };
+    node.files.push(p);
+  }
+  return root;
+}
+
+function hitCounts() {
+  const counts = {};
+  for (const s of state.sources) counts[s.file_path] = (counts[s.file_path] || 0) + 1;
+  return counts;
+}
+
+function renderTree() {
+  const counts = hitCounts();
+  const render = (node) =>
+    Object.keys(node.dirs).sort().map(d =>
+      `<details open><summary>${esc(d)}</summary><div class="kids">${render(node.dirs[d])}</div></details>`).join("") +
+    node.files.sort().map(p => {
+      const name = p.split("/").pop(), n = counts[p];
+      const cls = ["file", n ? "has-hits" : "", state.current?.path === p ? "active" : ""].join(" ");
+      return `<button class="${cls}" data-path="${esc(p)}" title="${esc(p)}"><span class="name">${esc(name)}</span>` +
+             (n ? `<span class="badge" title="${n} retrieved chunk(s)">${n}</span>` : "") + `</button>`;
+    }).join("");
+  $("#tree").innerHTML = render(buildTree(state.files.map(f => f.path)));
+}
+
+$("#tree").addEventListener("click", e => {
+  const b = e.target.closest(".file"); if (!b) return;
+  openFile(b.dataset.path);
+  document.body.classList.remove("show-tree");
+});
+
+// ---------- code viewer ----------
+async function openFile(path, start = null, end = null) {
+  let lines;
+  try { lines = await fileLines(path); }
+  catch (err) { $("#code").innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+
+  const sameFile = state.current?.path === path;
+  state.current = { path, start, end };
+  if (!sameFile) {
+    $("#code").innerHTML = lines.map((html, i) =>
+      `<div class="ln" id="L${i+1}"><span class="lnum">${i+1}</span><span class="lcode">${html || " "}</span></div>`).join("");
+  }
+  paintHighlights(lines.length);
+  renderBar(lines.length);
+  renderTree();
+  markActiveSource();
+  if (start) scrollToLine(start); else if (!sameFile) $("#code").scrollTop = 0;
+  history.replaceState(null, "", "#" + path + (start ? `:${start}-${end}` : ""));
+}
+
+function paintHighlights(n) {
+  const code = $("#code");
+  code.querySelectorAll(".ln.hit, .ln.sel").forEach(el => el.classList.remove("hit", "sel"));
+  const mark = (s, e, cls) => { for (let i = Math.max(1, s); i <= Math.min(n, e); i++) code.children[i-1]?.classList.add(cls); };
+  // Every retrieved chunk in this file is tinted; the selected range is emphasized.
+  for (const s of state.sources) if (s.file_path === state.current.path) mark(s.start_line, s.end_line, "hit");
+  if (state.current.start) mark(state.current.start, state.current.end, "sel");
+}
+
+function scrollToLine(line) {
+  const el = document.getElementById("L" + line); if (!el) return;
+  const code = $("#code");
+  code.scrollTop = Math.max(0, el.offsetTop - code.offsetTop - code.clientHeight * 0.2);
+}
+
+function renderBar(n) {
+  const { path, start, end } = state.current;
+  const file = state.files.find(f => f.path === path);
+  const gh = `https://github.com/${state.repo}/blob/${state.commit}/${path}` + (start ? `#L${start}-L${end}` : "");
+  const outline = file?.symbols?.length
+    ? `<select id="outline" title="jump to a symbol"><option value="">Jump to symbol…</option>` +
+      file.symbols.map(s => `<option value="${s.start}-${s.end}">${esc(s.symbol)}</option>`).join("") + `</select>`
+    : "";
+  $("#vbar").innerHTML =
+    `<span class="path">${esc(path)}</span>` +
+    `<span class="range">${start ? `lines ${start}–${end}` : `${n} lines`}</span>` +
+    `<span class="spacer"></span>${outline}` +
+    `<a href="${gh}" target="_blank" rel="noopener">View on GitHub ↗</a>`;
+  $("#outline")?.addEventListener("change", e => {
+    if (!e.target.value) return;
+    const [s, en] = e.target.value.split("-").map(Number);
+    openFile(path, s, en);
+  });
+}
+
+$("#code").addEventListener("click", e => {
+  const n = e.target.closest(".lnum"); if (!n || !state.current) return;
+  const line = +n.textContent;
+  openFile(state.current.path, line, line);
+});
+
+// ---------- results ----------
+function linkCitations(escapedText) {
+  // Turn "(src/flask/app.py:779-809)" style citations into links that open the code.
+  return escapedText.replace(/(src\/[\w\/.-]+\.py):(\d+)(?:[-–](\d+))?/g,
+    (m, p, s, e) => `<a class="cite-link" data-path="${p}" data-s="${s}" data-e="${e || s}">${m}</a>`);
+}
+
+function renderResults(d, config) {
+  let html = "";
+  if (d.answer !== undefined)
+    html += `<div class="answer"><div class="tag">answer · ${esc(d.model)} · ${esc(config)}</div>${linkCitations(esc(d.answer))}</div>`;
+  html += `<div class="pane-title" style="position:static;padding:0 2px 6px">Retrieved (${state.sources.length}) — click to open</div>`;
+  html += state.sources.map((s, i) =>
+    `<button class="src" data-i="${i}"><div class="sym">${esc(s.symbol || s.file_path)}</div>` +
+    `<div class="meta"><span>${esc(s.file_path)}:${s.start_line}-${s.end_line}</span><span>score ${s.score}</span></div></button>`).join("");
+  $("#results").innerHTML = html;
+}
+
+function markActiveSource() {
+  const c = state.current;
+  document.querySelectorAll(".src").forEach(b => {
+    const s = state.sources[+b.dataset.i];
+    b.classList.toggle("active", !!c && s.file_path === c.path && s.start_line === c.start && s.end_line === c.end);
+  });
+}
+
+$("#results").addEventListener("click", e => {
+  const src = e.target.closest(".src");
+  if (src) { const s = state.sources[+src.dataset.i]; return openFile(s.file_path, s.start_line, s.end_line); }
+  const a = e.target.closest(".cite-link");
+  if (a && state.files.some(f => f.path === a.dataset.path)) openFile(a.dataset.path, +a.dataset.s, +a.dataset.e);
+});
+
+async function go(endpoint) {
+  const q = $("#q").value.trim(); if (!q) return;
+  const config = $("#config").value;
+  $("#askBtn").disabled = $("#searchBtn").disabled = true;
+  $("#results").innerHTML = `<div class="spinner">${endpoint === "ask" ? "Retrieving + generating…" : "Retrieving…"}</div>`;
+  try {
+    const body = endpoint === "ask" ? { question: q, config } : { query: q, config };
+    const r = await fetch(`/api/${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) {
+      const msg = typeof d.detail === "string" ? d.detail : `Request failed (${r.status})`;
+      $("#results").innerHTML = `<div class="answer error">${esc(msg)}</div>`;
+      return;
+    }
+    state.sources = d.sources || [];
+    renderResults(d, config);
+    const top = state.sources[0];
+    if (top) await openFile(top.file_path, top.start_line, top.end_line);
+    else renderTree();
+  } catch (e) {
+    $("#results").innerHTML = `<div class="answer error">Error: ${esc(String(e))}</div>`;
+  } finally {
+    $("#askBtn").disabled = $("#searchBtn").disabled = false;
+  }
+}
+
+$("#askBtn").onclick = () => go("ask");
+$("#searchBtn").onclick = () => go("search");
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") go("ask"); });
+$("#filesToggle").onclick = () => document.body.classList.toggle("show-tree");
 document.querySelectorAll(".hint a").forEach(a =>
   a.onclick = () => { $("#q").value = a.dataset.q; $("#q").focus(); });
 
-function esc(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
-
-function renderSources(sources){
-  return `<div class="sources"><div class="sub">Sources (${sources.length})</div>` +
-    sources.map((s,i)=>`<details class="src"${i===0?" open":""}>
-      <summary><span class="cite">${esc(s.citation)}</span><span class="score">score ${s.score}</span></summary>
-      <pre>${esc(s.text)}</pre></details>`).join("") + `</div>`;
-}
-
-async function go(endpoint){
-  const q = $("#q").value.trim(); if(!q) return;
-  const config = $("#config").value;
-  $("#askBtn").disabled = $("#searchBtn").disabled = true;
-  out.innerHTML = `<div class="spinner">${endpoint==="ask"?"Retrieving + generating…":"Retrieving…"}</div>`;
-  try {
-    const body = endpoint==="ask" ? {question:q,config} : {query:q,config};
-    const r = await fetch(`/api/${endpoint}`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    const d = await r.json();
-    if(!r.ok){
-      const msg = typeof d.detail==="string" ? d.detail : `Request failed (${r.status})`;
-      out.innerHTML = `<div class="answer">${esc(msg)}</div>`;
-      return;
-    }
-    let html = "";
-    if(d.answer!==undefined)
-      html += `<div class="answer"><div class="tag">answer · ${esc(d.model)} · ${esc(config)}</div>\n${esc(d.answer)}</div>`;
-    html += renderSources(d.sources||[]);
-    out.innerHTML = html;
-  } catch(e){ out.innerHTML = `<div class="answer">Error: ${esc(String(e))}</div>`; }
-  finally { $("#askBtn").disabled = $("#searchBtn").disabled = false; }
-}
-$("#askBtn").onclick = () => go("ask");
-$("#searchBtn").onclick = () => go("search");
-$("#q").addEventListener("keydown", e => { if(e.key==="Enter") go("ask"); });
+// ---------- boot ----------
+(async () => {
+  loadConfigs();
+  await loadFiles();
+  // Deep links: #src/flask/app.py:10-20 opens that range.
+  const m = decodeURIComponent(location.hash.slice(1)).match(/^(.+?\.py)(?::(\d+)-(\d+))?$/);
+  if (m && state.files.some(f => f.path === m[1])) openFile(m[1], m[2] ? +m[2] : null, m[3] ? +m[3] : null);
+})();
 </script>
 </body>
 </html>

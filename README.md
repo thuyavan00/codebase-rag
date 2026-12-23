@@ -6,7 +6,7 @@ The headline result:
 
 > **AST-aware chunking plus hybrid retrieval lifts recall@5 from 84.3% to 92.2%, and more than doubles whole-unit retrieval (contain@5 33.3% → 82.4%) versus a naive fixed-size + dense baseline.** Every number here is reproducible with one command against a 51-question, commit-pinned eval set.
 
-🔗 **Live demo: [codebase-rag-609251500413.us-central1.run.app](https://codebase-rag-609251500413.us-central1.run.app)** — ask anything about Flask's source; answers cite file and line range. (Scales to zero when idle, so the first visit may take ~30 s.)
+🔗 **Live demo: [codebase-rag-609251500413.us-central1.run.app](https://codebase-rag-609251500413.us-central1.run.app)** — ask anything about Flask's source; answers cite file and line range, and the cited code opens in a built-in code browser with the retrieved lines highlighted. (Scales to zero when idle, so the first visit may take ~30 s.)
 
 📖 For the full engineering rationale — data flow, chunking algorithm, retrieval math, and the complete per-question-type eval breakdown — see **[docs/DESIGN.md](docs/DESIGN.md)**.
 
@@ -148,8 +148,9 @@ src/codebase_rag/
   generate.py      answer generation with citations (Ollama, or any OpenAI-compatible API)
   qdrant.py        shared Qdrant client: server URL or embedded local directory
   eval/            schema · harness (recall@k) · authored questions · comparison table
-  api.py           FastAPI service
-  static/          single-page UI
+  api.py           FastAPI service (Q&A, search, code-browser endpoints)
+  browse.py        code browser: indexed file tree + Pygments-highlighted source
+  static/          single-page UI: file tree · code viewer · answer & sources
 evalset/           the version-controlled, commit-pinned eval set
 Dockerfile         self-contained demo image (CPU torch, index built in)
 deploy/cloudrun/   Cloud Run deploy script

@@ -79,6 +79,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },
+    { name = "pygments" },
     { name = "rich" },
     { name = "tree-sitter" },
     { name = "tree-sitter-python" },
@@ -109,6 +110,7 @@ requires-dist = [
     { name = "anthropic", marker = "extra == 'generate'", specifier = ">=0.40" },
     { name = "fastapi", marker = "extra == 'serve'", specifier = ">=0.115" },
     { name = "pydantic", specifier = ">=2.7" },
+    { name = "pygments", specifier = ">=2.17" },
     { name = "qdrant-client", marker = "extra == 'retrieval'", specifier = ">=1.11" },
     { name = "rank-bm25", marker = "extra == 'retrieval'", specifier = ">=0.2.2" },
     { name = "rich", specifier = ">=13.7" },
