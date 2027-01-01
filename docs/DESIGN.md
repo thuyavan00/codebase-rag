@@ -169,7 +169,13 @@ context block, each labeled with its citation (`symbol (file:start-end)`). The
 system prompt instructs the model to answer **only** from the context, to say so
 when the answer isn't present, and to cite the source locations it used.
 Backed by a local Ollama model (`qwen2.5-coder:3b` by default — it fits the 4GB
-GPU; the 7B spills to CPU and prefill over a RAG-sized context crawls).
+GPU). Both local and hosted generation send one Chat Completions request with
+the same system message, cited user context and temperature (0.1). The default
+Ollama route adds `/v1` once to the local server root and sends no credentials.
+The `openai` route uses the configured API root verbatim apart from trailing
+slashes. Only the default Gemini endpoint can use the Gemini key. The
+[server settings](../README.md#switching-generation-servers) leave retrieval
+and the evaluation corpus unchanged.
 
 ---
 

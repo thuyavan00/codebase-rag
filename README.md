@@ -133,6 +133,31 @@ uv run crag eval-table      # the full comparison table above
 uv run uvicorn codebase_rag.api:app   # → http://localhost:8000
 ```
 
+### Switching generation servers
+
+The local default uses Ollama's Chat Completions API at
+`http://localhost:11434/v1` with `qwen2.5-coder:3b`. To use a local vLLM
+server instead, set the model ID reported by that server and restart the CLI or API.
+
+```bash
+export CRAG_LLM_PROVIDER=openai
+export CRAG_LLM_BASE_URL=http://127.0.0.1:8000/v1
+export CRAG_LLM_MODEL=your-served-model
+export CRAG_LLM_TIMEOUT=180
+uv run crag ask "Where does Flask dispatch a request?"
+```
+
+Use the API root, including any version prefix. The client appends
+`/chat/completions`. Set `CRAG_LLM_API_KEY` for a server that requires a bearer
+token. A custom server never inherits `GEMINI_API_KEY`. The question and retrieved
+source snippets go to the selected server, so check the address before using
+private code. With `openai` and no base URL the hosted demo still targets Gemini.
+
+To return to local defaults, unset the four variables above and the optional key.
+The local `ollama` backend still accepts `CRAG_OLLAMA_URL` and `CRAG_OLLAMA_MODEL`
+for one release. An explicit `--model` overrides `CRAG_LLM_MODEL`, which in turn
+overrides the older model variable. The timeout is in seconds.
+
 ## Project layout
 
 ```

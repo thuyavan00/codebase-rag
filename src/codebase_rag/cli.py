@@ -118,7 +118,7 @@ def ask(
     question: str = typer.Argument(..., help="Natural-language question about the codebase."),
     k: int = typer.Option(5, "-k", "--k", help="Chunks to retrieve as context."),
     model: str = typer.Option(
-        "", help="Generation model (default: CRAG_OLLAMA_MODEL, or CRAG_LLM_MODEL with the openai provider)."
+        "", help="Generation model (CRAG_LLM_MODEL, or the local Ollama default)."
     ),
 ) -> None:
     """Retrieve context and generate a cited answer (end-to-end)."""

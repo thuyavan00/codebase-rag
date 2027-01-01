@@ -54,28 +54,34 @@ RERANK_MODEL = os.environ.get("CRAG_RERANK_MODEL", "BAAI/bge-reranker-base")
 QDRANT_URL = os.environ.get("CRAG_QDRANT_URL", "http://localhost:6333")
 QDRANT_COLLECTION = os.environ.get("CRAG_QDRANT_COLLECTION", "flask_chunks")
 
-# Ollama generation. Default is the 3B code model: it fits entirely in this
-# box's 4GB GPU (the 7B spills to CPU and prefill over a RAG-sized context
-# crawls), which keeps single answers snappy and the eval harness's 50+ runs
-# tractable. Override with CRAG_OLLAMA_MODEL=qwen2.5-coder:7b for higher quality.
-OLLAMA_URL = os.environ.get("CRAG_OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.environ.get("CRAG_OLLAMA_MODEL", "qwen2.5-coder:3b")
-
-# Generation backend: "ollama" (local, default) or "openai" — any
-# OpenAI-compatible chat-completions API. The hosted demo uses Gemini through
-# Google's OpenAI-compatible endpoint, since free hosts have no GPU for Ollama.
+# Both backends use Chat Completions. Keep the local and hosted defaults
+# separate so a missing URL never moves a local request to the hosted demo.
 LLM_PROVIDER = os.environ.get("CRAG_LLM_PROVIDER", "ollama")
-LLM_BASE_URL = os.environ.get(
-    "CRAG_LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"
-)
-# No default: hosted model names change often — set it to one your key can use.
-LLM_MODEL = os.environ.get("CRAG_LLM_MODEL", "")
-LLM_API_KEY = os.environ.get("CRAG_LLM_API_KEY") or os.environ.get("GEMINI_API_KEY", "")
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 
-def default_model() -> str:
-    """The model name generation uses when the caller doesn't pick one."""
-    return OLLAMA_MODEL if LLM_PROVIDER == "ollama" else LLM_MODEL
+def default_model(provider: str = LLM_PROVIDER) -> str:
+    if provider == "ollama":
+        # Keep the old variable for one release. The 3B model fits a 4GB GPU.
+        return os.getenv("CRAG_LLM_MODEL") or os.getenv("CRAG_OLLAMA_MODEL") or "qwen2.5-coder:3b"
+    return os.getenv("CRAG_LLM_MODEL", "")
+
+
+def generation_endpoint(provider: str) -> tuple[str, str]:
+    """Return the API root and its own credential, if configured."""
+    if provider == "ollama":
+        root = (os.getenv("CRAG_OLLAMA_URL") or "http://localhost:11434").rstrip("/")
+        return root.removesuffix("/v1") + "/v1", ""
+    if provider != "openai":
+        raise ValueError(f"Unknown CRAG_LLM_PROVIDER {provider!r} (use 'ollama' or 'openai')")
+
+    root = os.getenv("CRAG_LLM_BASE_URL", GEMINI_BASE_URL).strip().rstrip("/")
+    if not root:
+        raise ValueError("CRAG_LLM_BASE_URL must not be blank")
+    key = os.getenv("CRAG_LLM_API_KEY", "")
+    if root == GEMINI_BASE_URL:
+        key = key or os.getenv("GEMINI_API_KEY", "")
+    return root, key
 
 
 # --- Hosted-demo guards -------------------------------------------------------
