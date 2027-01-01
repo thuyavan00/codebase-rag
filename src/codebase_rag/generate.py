@@ -10,18 +10,14 @@ that context and cite sources, and returns the answer plus the chunks used.
 from __future__ import annotations
 
 import json
+import math
+import os
 import urllib.error
 import urllib.request
 
 from pydantic import BaseModel
 
-from codebase_rag.config import (
-    LLM_API_KEY,
-    LLM_BASE_URL,
-    LLM_PROVIDER,
-    OLLAMA_URL,
-    default_model,
-)
+from codebase_rag.config import GEMINI_BASE_URL, LLM_PROVIDER, default_model, generation_endpoint
 from codebase_rag.retrieve import Retrieved
 
 SYSTEM_PROMPT = """You are a precise code-Q&A assistant answering questions about \
@@ -55,34 +51,12 @@ def build_prompt(question: str, chunks: list[Retrieved]) -> str:
     )
 
 
-def _ollama_generate(prompt: str, *, model: str, url: str, timeout: float) -> str:
-    payload = {
-        "model": model,
-        "prompt": prompt,
-        "system": SYSTEM_PROMPT,
-        "stream": False,
-        "options": {"temperature": 0.1},
-    }
-    req = urllib.request.Request(
-        f"{url}/api/generate",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read())["response"].strip()
-    except urllib.error.URLError as e:  # pragma: no cover - network/setup dependent
-        raise RuntimeError(
-            f"Ollama request failed ({e}). Is `ollama serve` running and '{model}' pulled?"
-        ) from e
-
-
 def _openai_generate(
     prompt: str, *, model: str, base_url: str, api_key: str, timeout: float
 ) -> str:
     if not model:
         raise RuntimeError("Set CRAG_LLM_MODEL to a model your API key can use.")
-    if not api_key:
+    if base_url == GEMINI_BASE_URL and not api_key:
         raise RuntimeError("Set CRAG_LLM_API_KEY (or GEMINI_API_KEY).")
     payload = {
         "model": model,
@@ -92,10 +66,13 @@ def _openai_generate(
         ],
         "temperature": 0.1,
     }
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(
         f"{base_url.rstrip('/')}/chat/completions",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        headers=headers,
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -114,16 +91,19 @@ def generate_answer(
     *,
     model: str | None = None,
     provider: str = LLM_PROVIDER,
-    timeout: float = 180.0,
+    timeout: float | None = None,
 ) -> Answer:
-    model = model or default_model()
-    prompt = build_prompt(question, chunks)
-    if provider == "ollama":
-        text = _ollama_generate(prompt, model=model, url=OLLAMA_URL, timeout=timeout)
-    elif provider == "openai":
-        text = _openai_generate(
-            prompt, model=model, base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=timeout
-        )
-    else:
-        raise ValueError(f"Unknown CRAG_LLM_PROVIDER {provider!r} (use 'ollama' or 'openai')")
+    base_url, key = generation_endpoint(provider)
+    model = model or default_model(provider)
+    if timeout is None:
+        timeout = float(os.getenv("CRAG_LLM_TIMEOUT", "180"))
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("CRAG_LLM_TIMEOUT must be a positive number of seconds")
+    text = _openai_generate(
+        build_prompt(question, chunks),
+        model=model,
+        base_url=base_url,
+        api_key=key,
+        timeout=timeout,
+    )
     return Answer(question=question, text=text, used=chunks, model=model)
